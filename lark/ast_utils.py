@@ -1,11 +1,9 @@
 """
     Module of utilities for transforming a lark.Tree into a custom Abstract Syntax Tree (AST defined in classes)
 """
-
 import inspect, re
 import types
 from typing import Optional, Callable
-
 from lark import Transformer, v_args
 
 class Ast:
@@ -29,11 +27,9 @@ class WithMeta:
     pass
 
 def camel_to_snake(name):
-    return re.sub(r'(?<!^)(?=[A-Z])', '_', name).lower()
+    pass
 
-def create_transformer(ast_module: types.ModuleType,
-                       transformer: Optional[Transformer]=None,
-                       decorator_factory: Callable=v_args) -> Transformer:
+def create_transformer(ast_module: types.ModuleType, transformer: Optional[Transformer]=None, decorator_factory: Callable=v_args) -> Transformer:
     """Collects `Ast` subclasses from the given module, and creates a Lark transformer that builds the AST.
 
     For each class, we create a corresponding rule in the transformer, with a matching name.
@@ -47,13 +43,4 @@ def create_transformer(ast_module: types.ModuleType,
         decorator_factory (Callable): An optional callable accepting two booleans, inline, and meta,
             and returning a decorator for the methods of ``transformer``. (default: ``v_args``).
     """
-    t = transformer or Transformer()
-
-    for name, obj in inspect.getmembers(ast_module):
-        if not name.startswith('_') and inspect.isclass(obj):
-            if issubclass(obj, Ast):
-                wrapper = decorator_factory(inline=not issubclass(obj, AsList), meta=issubclass(obj, WithMeta))
-                obj = wrapper(obj).__get__(t)
-                setattr(t, camel_to_snake(name), obj)
-
-    return t
+    pass

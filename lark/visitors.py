@@ -1,15 +1,11 @@
 from typing import TypeVar, Tuple, List, Callable, Generic, Type, Union, Optional, Any, cast
 from abc import ABC
-
 from .utils import combine_alternatives
 from .tree import Tree, Branch
 from .exceptions import VisitError, GrammarError
 from .lexer import Token
-
-###{standalone
 from functools import wraps, update_wrapper
 from inspect import getmembers, getmro
-
 _Return_T = TypeVar('_Return_T')
 _Return_V = TypeVar('_Return_V')
 _Leaf_T = TypeVar('_Leaf_T')
@@ -38,38 +34,18 @@ class _DiscardType:
     """
 
     def __repr__(self):
-        return "lark.visitors.Discard"
-
+        return 'lark.visitors.Discard'
 Discard = _DiscardType()
 
-# Transformers
-
 class _Decoratable:
-    "Provides support for decorating methods with @v_args"
+    """Provides support for decorating methods with @v_args"""
 
     @classmethod
     def _apply_v_args(cls, visit_wrapper):
-        mro = getmro(cls)
-        assert mro[0] is cls
-        libmembers = {name for _cls in mro[1:] for name, _ in getmembers(_cls)}
-        for name, value in getmembers(cls):
-
-            # Make sure the function isn't inherited (unless it's overwritten)
-            if name.startswith('_') or (name in libmembers and name not in cls.__dict__):
-                continue
-            if not callable(value):
-                continue
-
-            # Skip if v_args already applied (at the function level)
-            if isinstance(cls.__dict__[name], _VArgsWrapper):
-                continue
-
-            setattr(cls, name, _VArgsWrapper(cls.__dict__[name], visit_wrapper))
-        return cls
+        pass
 
     def __class_getitem__(cls, _):
         return cls
-
 
 class Transformer(_Decoratable, ABC, Generic[_Leaf_T, _Return_T]):
     """Transformers work bottom-up (or depth-first), starting with visiting the leaves and working
@@ -103,71 +79,28 @@ class Transformer(_Decoratable, ABC, Generic[_Leaf_T, _Return_T]):
                                        (For processing ignored tokens, use the ``lexer_callbacks`` options)
 
     """
-    __visit_tokens__ = True   # For backwards compatibility
+    __visit_tokens__ = True
 
-    def __init__(self,  visit_tokens: bool=True) -> None:
+    def __init__(self, visit_tokens: bool=True) -> None:
         self.__visit_tokens__ = visit_tokens
 
     def _call_userfunc(self, tree, new_children=None):
-        # Assumes tree is already transformed
-        children = new_children if new_children is not None else tree.children
-        try:
-            f = getattr(self, tree.data)
-        except AttributeError:
-            return self.__default__(tree.data, children, tree.meta)
-        else:
-            try:
-                wrapper = getattr(f, 'visit_wrapper', None)
-                if wrapper is not None:
-                    return f.visit_wrapper(f, tree.data, children, tree.meta)
-                else:
-                    return f(children)
-            except GrammarError:
-                raise
-            except Exception as e:
-                raise VisitError(tree.data, tree, e)
+        pass
 
     def _call_userfunc_token(self, token):
-        try:
-            f = getattr(self, token.type)
-        except AttributeError:
-            return self.__default_token__(token)
-        else:
-            try:
-                return f(token)
-            except GrammarError:
-                raise
-            except Exception as e:
-                raise VisitError(token.type, token, e)
+        pass
 
     def _transform_children(self, children):
-        for c in children:
-            if isinstance(c, Tree):
-                res = self._transform_tree(c)
-            elif self.__visit_tokens__ and isinstance(c, Token):
-                res = self._call_userfunc_token(c)
-            else:
-                res = c
-
-            if res is not Discard:
-                yield res
+        pass
 
     def _transform_tree(self, tree):
-        children = list(self._transform_children(tree.children))
-        return self._call_userfunc(tree, children)
+        pass
 
     def transform(self, tree: Tree[_Leaf_T]) -> _Return_T:
-        "Transform the given tree, and return the final result"
-        res = list(self._transform_children([tree]))
-        if not res:
-            return None     # type: ignore[return-value]
-        assert len(res) == 1
-        return res[0]
+        """Transform the given tree, and return the final result"""
+        pass
 
-    def __mul__(
-            self: 'Transformer[_Leaf_T, Tree[_Leaf_U]]',
-            other: 'Union[Transformer[_Leaf_U, _Return_V], TransformerChain[_Leaf_U, _Return_V,]]'
-    ) -> 'TransformerChain[_Leaf_T, _Return_V]':
+    def __mul__(self: 'Transformer[_Leaf_T, Tree[_Leaf_U]]', other: 'Union[Transformer[_Leaf_U, _Return_V], TransformerChain[_Leaf_U, _Return_V,]]') -> 'TransformerChain[_Leaf_T, _Return_V]':
         """Chain two transformers together, returning a new transformer.
         """
         return TransformerChain(self, other)
@@ -185,7 +118,6 @@ class Transformer(_Decoratable, ABC, Generic[_Leaf_T, _Return_T]):
         Can be overridden. Defaults to returning the token as-is.
         """
         return token
-
 
 def merge_transformers(base_transformer=None, **transformers_to_merge):
     """Merge a collection of transformers into the base_transformer, each into its own 'namespace'.
@@ -222,69 +154,36 @@ def merge_transformers(base_transformer=None, **transformers_to_merge):
             assert composed_transformer.transform(t) == 'foobar'
 
     """
-    if base_transformer is None:
-        base_transformer = Transformer()
-    for prefix, transformer in transformers_to_merge.items():
-        for method_name in dir(transformer):
-            method = getattr(transformer, method_name)
-            if not callable(method):
-                continue
-            if method_name.startswith("_") or method_name == "transform":
-                continue
-            prefixed_method = prefix + "__" + method_name
-            if hasattr(base_transformer, prefixed_method):
-                raise AttributeError("Cannot merge: method '%s' appears more than once" % prefixed_method)
+    pass
 
-            setattr(base_transformer, prefixed_method, method)
+class InlineTransformer(Transformer):
 
-    return base_transformer
-
-
-class InlineTransformer(Transformer):   # XXX Deprecated
     def _call_userfunc(self, tree, new_children=None):
-        # Assumes tree is already transformed
-        children = new_children if new_children is not None else tree.children
-        try:
-            f = getattr(self, tree.data)
-        except AttributeError:
-            return self.__default__(tree.data, children, tree.meta)
-        else:
-            return f(*children)
-
+        pass
 
 class TransformerChain(Generic[_Leaf_T, _Return_T]):
-
     transformers: 'Tuple[Union[Transformer, TransformerChain], ...]'
 
     def __init__(self, *transformers: 'Union[Transformer, TransformerChain]') -> None:
         self.transformers = transformers
 
     def transform(self, tree: Tree[_Leaf_T]) -> _Return_T:
-        for t in self.transformers:
-            tree = t.transform(tree)
-        return cast(_Return_T, tree)
+        pass
 
-    def __mul__(
-            self: 'TransformerChain[_Leaf_T, Tree[_Leaf_U]]',
-            other: 'Union[Transformer[_Leaf_U, _Return_V], TransformerChain[_Leaf_U, _Return_V]]'
-    ) -> 'TransformerChain[_Leaf_T, _Return_V]':
+    def __mul__(self: 'TransformerChain[_Leaf_T, Tree[_Leaf_U]]', other: 'Union[Transformer[_Leaf_U, _Return_V], TransformerChain[_Leaf_U, _Return_V]]') -> 'TransformerChain[_Leaf_T, _Return_V]':
         return TransformerChain(*self.transformers + (other,))
-
 
 class Transformer_InPlace(Transformer[_Leaf_T, _Return_T]):
     """Same as Transformer, but non-recursive, and changes the tree in-place instead of returning new instances
 
     Useful for huge trees. Conservative in memory.
     """
-    def _transform_tree(self, tree):           # Cancel recursion
-        return self._call_userfunc(tree)
+
+    def _transform_tree(self, tree):
+        pass
 
     def transform(self, tree: Tree[_Leaf_T]) -> _Return_T:
-        for subtree in tree.iter_subtrees():
-            subtree.children = list(self._transform_children(subtree.children))
-
-        return self._transform_tree(tree)
-
+        pass
 
 class Transformer_NonRecursive(Transformer[_Leaf_T, _Return_T]):
     """Same as Transformer but non-recursive.
@@ -295,56 +194,18 @@ class Transformer_NonRecursive(Transformer[_Leaf_T, _Return_T]):
     """
 
     def transform(self, tree: Tree[_Leaf_T]) -> _Return_T:
-        # Tree to postfix
-        rev_postfix = []
-        q: List[Branch[_Leaf_T]] = [tree]
-        while q:
-            t = q.pop()
-            rev_postfix.append(t)
-            if isinstance(t, Tree):
-                q += t.children
-
-        # Postfix to tree
-        stack: List = []
-        for x in reversed(rev_postfix):
-            if isinstance(x, Tree):
-                size = len(x.children)
-                if size:
-                    args = stack[-size:]
-                    del stack[-size:]
-                else:
-                    args = []
-
-                res = self._call_userfunc(x, args)
-                if res is not Discard:
-                    stack.append(res)
-
-            elif self.__visit_tokens__ and isinstance(x, Token):
-                res = self._call_userfunc_token(x)
-                if res is not Discard:
-                    stack.append(res)
-            else:
-                stack.append(x)
-
-        result, = stack  # We should have only one tree remaining
-        # There are no guarantees on the type of the value produced by calling a user func for a
-        # child will produce. This means type system can't statically know that the final result is
-        # _Return_T. As a result a cast is required.
-        return cast(_Return_T, result)
-
+        pass
 
 class Transformer_InPlaceRecursive(Transformer[_Leaf_T, _Return_T]):
-    "Same as Transformer, recursive, but changes the tree in-place instead of returning new instances"
+    """Same as Transformer, recursive, but changes the tree in-place instead of returning new instances"""
+
     def _transform_tree(self, tree):
-        tree.children = list(self._transform_children(tree.children))
-        return self._call_userfunc(tree)
-
-
-# Visitors
+        pass
 
 class VisitorBase:
+
     def _call_userfunc(self, tree):
-        return getattr(self, tree.data, self.__default__)(tree)
+        pass
 
     def __default__(self, tree):
         """Default function that is called if there is no attribute matching ``tree.data``
@@ -356,7 +217,6 @@ class VisitorBase:
     def __class_getitem__(cls, _):
         return cls
 
-
 class Visitor(VisitorBase, ABC, Generic[_Leaf_T]):
     """Tree visitor, non-recursive (can handle huge trees).
 
@@ -364,17 +224,12 @@ class Visitor(VisitorBase, ABC, Generic[_Leaf_T]):
     """
 
     def visit(self, tree: Tree[_Leaf_T]) -> Tree[_Leaf_T]:
-        "Visits the tree, starting with the leaves and finally the root (bottom-up)"
-        for subtree in tree.iter_subtrees():
-            self._call_userfunc(subtree)
-        return tree
+        """Visits the tree, starting with the leaves and finally the root (bottom-up)"""
+        pass
 
     def visit_topdown(self, tree: Tree[_Leaf_T]) -> Tree[_Leaf_T]:
-        "Visit the tree, starting at the root, and ending at the leaves (top-down)"
-        for subtree in tree.iter_subtrees_topdown():
-            self._call_userfunc(subtree)
-        return tree
-
+        """Visit the tree, starting at the root, and ending at the leaves (top-down)"""
+        pass
 
 class Visitor_Recursive(VisitorBase, Generic[_Leaf_T]):
     """Bottom-up visitor, recursive.
@@ -385,24 +240,12 @@ class Visitor_Recursive(VisitorBase, Generic[_Leaf_T]):
     """
 
     def visit(self, tree: Tree[_Leaf_T]) -> Tree[_Leaf_T]:
-        "Visits the tree, starting with the leaves and finally the root (bottom-up)"
-        for child in tree.children:
-            if isinstance(child, Tree):
-                self.visit(child)
+        """Visits the tree, starting with the leaves and finally the root (bottom-up)"""
+        pass
 
-        self._call_userfunc(tree)
-        return tree
-
-    def visit_topdown(self,tree: Tree[_Leaf_T]) -> Tree[_Leaf_T]:
-        "Visit the tree, starting at the root, and ending at the leaves (top-down)"
-        self._call_userfunc(tree)
-
-        for child in tree.children:
-            if isinstance(child, Tree):
-                self.visit_topdown(child)
-
-        return tree
-
+    def visit_topdown(self, tree: Tree[_Leaf_T]) -> Tree[_Leaf_T]:
+        """Visit the tree, starting at the root, and ending at the leaves (top-down)"""
+        pass
 
 class Interpreter(_Decoratable, ABC, Generic[_Leaf_T, _Return_T]):
     """Interpreter walks the tree starting at the root.
@@ -417,50 +260,27 @@ class Interpreter(_Decoratable, ABC, Generic[_Leaf_T, _Return_T]):
     """
 
     def visit(self, tree: Tree[_Leaf_T]) -> _Return_T:
-        # There are no guarantees on the type of the value produced by calling a user func for a
-        # child will produce. So only annotate the public method and use an internal method when
-        # visiting child trees.
-        return self._visit_tree(tree)
+        pass
 
     def _visit_tree(self, tree: Tree[_Leaf_T]):
-        f = getattr(self, tree.data)
-        wrapper = getattr(f, 'visit_wrapper', None)
-        if wrapper is not None:
-            return f.visit_wrapper(f, tree.data, tree.children, tree.meta)
-        else:
-            return f(tree)
+        pass
 
     def visit_children(self, tree: Tree[_Leaf_T]) -> List:
-        return [self._visit_tree(child) if isinstance(child, Tree) else child
-                for child in tree.children]
+        pass
 
     def __getattr__(self, name):
         return self.__default__
 
     def __default__(self, tree):
         return self.visit_children(tree)
-
-
 _InterMethod = Callable[[Type[Interpreter], _Return_T], _R]
 
 def visit_children_decor(func: _InterMethod) -> _InterMethod:
-    "See Interpreter"
-    @wraps(func)
-    def inner(cls, tree):
-        values = cls.visit_children(tree)
-        return func(cls, values)
-    return inner
-
-# Decorators
+    """See Interpreter"""
+    pass
 
 def _apply_v_args(obj, visit_wrapper):
-    try:
-        _apply = obj._apply_v_args
-    except AttributeError:
-        return _VArgsWrapper(obj, visit_wrapper)
-    else:
-        return _apply(visit_wrapper)
-
+    pass
 
 class _VArgsWrapper:
     """
@@ -483,8 +303,6 @@ class _VArgsWrapper:
 
     def __get__(self, instance, owner=None):
         try:
-            # Use the __get__ attribute of the type instead of the instance
-            # to fully mirror the behavior of getattr
             g = type(self.base_func).__get__
         except AttributeError:
             return self
@@ -499,18 +317,19 @@ class _VArgsWrapper:
         else:
             f(self.base_func, owner, name)
 
-
 def _vargs_inline(f, _data, children, _meta):
-    return f(*children)
+    pass
+
 def _vargs_meta_inline(f, _data, children, meta):
-    return f(meta, *children)
+    pass
+
 def _vargs_meta(f, _data, children, meta):
-    return f(meta, children)
+    pass
+
 def _vargs_tree(f, data, children, meta):
-    return f(Tree(data, children, meta))
+    pass
 
-
-def v_args(inline: bool = False, meta: bool = False, tree: bool = False, wrapper: Optional[Callable] = None) -> Callable[[_DECORATED], _DECORATED]:
+def v_args(inline: bool=False, meta: bool=False, tree: bool=False, wrapper: Optional[Callable]=None) -> Callable[[_DECORATED], _DECORATED]:
     """A convenience decorator factory for modifying the behavior of user-supplied callback methods of ``Transformer`` classes.
 
     By default, transformer callback methods accept one argument - a list of the node's children.
@@ -547,34 +366,7 @@ def v_args(inline: bool = False, meta: bool = False, tree: bool = False, wrapper
                 def tree_node(self, tree):
                     tree.children = tree.children[::-1]
     """
-    if tree and (meta or inline):
-        raise ValueError("Visitor functions cannot combine 'tree' with 'meta' or 'inline'.")
-
-    func = None
-    if meta:
-        if inline:
-            func = _vargs_meta_inline
-        else:
-            func = _vargs_meta
-    elif inline:
-        func = _vargs_inline
-    elif tree:
-        func = _vargs_tree
-
-    if wrapper is not None:
-        if func is not None:
-            raise ValueError("Cannot use 'wrapper' along with 'tree', 'meta' or 'inline'.")
-        func = wrapper
-
-    def _visitor_args_dec(obj):
-        return _apply_v_args(obj, func)
-    return _visitor_args_dec
-
-
-###}
-
-
-# --- Visitor Utilities ---
+    pass
 
 class CollapseAmbiguities(Transformer):
     """
@@ -586,8 +378,9 @@ class CollapseAmbiguities(Transformer):
     Warning: This may quickly explode for highly ambiguous trees.
 
     """
+
     def _ambig(self, options):
-        return sum(options, [])
+        pass
 
     def __default__(self, data, children_lists, meta):
         return [Tree(data, children, meta) for children in combine_alternatives(children_lists)]

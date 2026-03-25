@@ -6,14 +6,12 @@ in order to store complex ambiguities.
 Full reference and more details is here:
 https://web.archive.org/web/20190616123959/http://www.bramvandersanden.com/post/2014/06/shared-packed-parse-forest/
 """
-
 from typing import Type, AbstractSet
 from random import randint
 from collections import deque
 from operator import attrgetter
 from importlib import import_module
 from functools import partial
-
 from ..parse_tree_builder import AmbiguousIntermediateExpander
 from ..visitors import Discard
 from ..utils import logger, OrderedSet
@@ -45,8 +43,9 @@ class SymbolNode(ForestNode):
         is_intermediate: True if this node is an intermediate node.
         priority: The priority of the node's symbol.
     """
-    Set: Type[AbstractSet] = set   # Overridden by StableSymbolNode
+    Set: Type[AbstractSet] = set
     __slots__ = ('s', 'start', 'end', '_children', 'paths', 'paths_loaded', 'priority', 'is_intermediate')
+
     def __init__(self, s, start, end):
         self.s = s
         self.start = start
@@ -54,40 +53,28 @@ class SymbolNode(ForestNode):
         self._children = self.Set()
         self.paths = self.Set()
         self.paths_loaded = False
-
-        ### We use inf here as it can be safely negated without resorting to conditionals,
-        #   unlike None or float('NaN'), and sorts appropriately.
         self.priority = float('-inf')
         self.is_intermediate = isinstance(s, tuple)
 
     def add_family(self, lr0, rule, start, left, right):
-        self._children.add(PackedNode(self, lr0, rule, start, left, right))
+        pass
 
     def add_path(self, transitive, node):
-        self.paths.add((transitive, node))
+        pass
 
     def load_paths(self):
-        for transitive, node in self.paths:
-            if transitive.next_titem is not None:
-                vn = type(self)(transitive.next_titem.s, transitive.next_titem.start, self.end)
-                vn.add_path(transitive.next_titem, node)
-                self.add_family(transitive.reduction.rule.origin, transitive.reduction.rule, transitive.reduction.start, transitive.reduction.node, vn)
-            else:
-                self.add_family(transitive.reduction.rule.origin, transitive.reduction.rule, transitive.reduction.start, transitive.reduction.node, node)
-        self.paths_loaded = True
+        pass
 
     @property
     def is_ambiguous(self):
         """Returns True if this node is ambiguous."""
-        return len(self.children) > 1
+        pass
 
     @property
     def children(self):
         """Returns a list of this node's children sorted from greatest to
         least priority."""
-        if not self.paths_loaded:
-            self.load_paths()
-        return sorted(self._children, key=attrgetter('sort_key'))
+        pass
 
     def __iter__(self):
         return iter(self._children)
@@ -96,15 +83,15 @@ class SymbolNode(ForestNode):
         if self.is_intermediate:
             rule = self.s[0]
             ptr = self.s[1]
-            before = ( expansion.name for expansion in rule.expansion[:ptr] )
-            after = ( expansion.name for expansion in rule.expansion[ptr:] )
-            symbol = "{} ::= {}* {}".format(rule.origin.name, ' '.join(before), ' '.join(after))
+            before = (expansion.name for expansion in rule.expansion[:ptr])
+            after = (expansion.name for expansion in rule.expansion[ptr:])
+            symbol = '{} ::= {}* {}'.format(rule.origin.name, ' '.join(before), ' '.join(after))
         else:
             symbol = self.s.name
-        return "({}, {}, {}, {})".format(symbol, self.start, self.end, self.priority)
+        return '({}, {}, {}, {})'.format(symbol, self.start, self.end, self.priority)
 
 class StableSymbolNode(SymbolNode):
-    "A version of SymbolNode that uses OrderedSet for output stability"
+    """A version of SymbolNode that uses OrderedSet for output stability"""
     Set = OrderedSet
 
 class PackedNode(ForestNode):
@@ -119,6 +106,7 @@ class PackedNode(ForestNode):
         priority: The priority of this node.
     """
     __slots__ = ('parent', 's', 'rule', 'start', 'left', 'right', 'priority', '_hash')
+
     def __init__(self, parent, s, rule, start, left, right):
         self.parent = parent
         self.s = s
@@ -131,7 +119,7 @@ class PackedNode(ForestNode):
 
     @property
     def is_empty(self):
-        return self.left is None and self.right is None
+        pass
 
     @property
     def sort_key(self):
@@ -141,12 +129,12 @@ class PackedNode(ForestNode):
         ambiguously. Hence, we use the sort order to identify
         the order in which ambiguous children should be considered.
         """
-        return self.is_empty, -self.priority, self.rule.order
+        pass
 
     @property
     def children(self):
         """Returns a list of this node's children."""
-        return [x for x in [self.left, self.right] if x is not None]
+        pass
 
     def __iter__(self):
         yield self.left
@@ -164,12 +152,12 @@ class PackedNode(ForestNode):
         if isinstance(self.s, tuple):
             rule = self.s[0]
             ptr = self.s[1]
-            before = ( expansion.name for expansion in rule.expansion[:ptr] )
-            after = ( expansion.name for expansion in rule.expansion[ptr:] )
-            symbol = "{} ::= {}* {}".format(rule.origin.name, ' '.join(before), ' '.join(after))
+            before = (expansion.name for expansion in rule.expansion[:ptr])
+            after = (expansion.name for expansion in rule.expansion[ptr:])
+            symbol = '{} ::= {}* {}'.format(rule.origin.name, ' '.join(before), ' '.join(after))
         else:
             symbol = self.s.name
-        return "({}, {}, {}, {})".format(symbol, self.start, self.priority, self.rule.order)
+        return '({}, {}, {}, {})'.format(symbol, self.start, self.priority, self.rule.order)
 
 class TokenNode(ForestNode):
     """
@@ -181,6 +169,7 @@ class TokenNode(ForestNode):
         priority: The priority of this node.
     """
     __slots__ = ('token', 'term', 'priority', '_hash')
+
     def __init__(self, token, term, priority=None):
         self.token = token
         self.term = term
@@ -193,7 +182,7 @@ class TokenNode(ForestNode):
     def __eq__(self, other):
         if not isinstance(other, TokenNode):
             return False
-        return self is other or (self.token == other.token)
+        return self is other or self.token == other.token
 
     def __hash__(self):
         return self._hash
@@ -266,100 +255,10 @@ class ForestVisitor:
     def get_cycle_in_path(self, node, path):
         """A utility function for use in ``on_cycle`` to obtain a slice of
         ``path`` that only contains the nodes that make up the cycle."""
-        index = len(path) - 1
-        while id(path[index]) != id(node):
-            index -= 1
-        return path[index:]
+        pass
 
     def visit(self, root):
-        # Visiting is a list of IDs of all symbol/intermediate nodes currently in
-        # the stack. It serves two purposes: to detect when we 'recurse' in and out
-        # of a symbol/intermediate so that we can process both up and down. Also,
-        # since the SPPF can have cycles it allows us to detect if we're trying
-        # to recurse into a node that's already on the stack (infinite recursion).
-        visiting = set()
-
-        # set of all nodes that have been visited
-        visited = set()
-
-        # a list of nodes that are currently being visited
-        # used for the `on_cycle` callback
-        path = []
-
-        # We do not use recursion here to walk the Forest due to the limited
-        # stack size in python. Therefore input_stack is essentially our stack.
-        input_stack = deque([root])
-
-        # It is much faster to cache these as locals since they are called
-        # many times in large parses.
-        vpno = getattr(self, 'visit_packed_node_out')
-        vpni = getattr(self, 'visit_packed_node_in')
-        vsno = getattr(self, 'visit_symbol_node_out')
-        vsni = getattr(self, 'visit_symbol_node_in')
-        vino = getattr(self, 'visit_intermediate_node_out', vsno)
-        vini = getattr(self, 'visit_intermediate_node_in', vsni)
-        vtn = getattr(self, 'visit_token_node')
-        oc = getattr(self, 'on_cycle')
-
-        while input_stack:
-            current = next(reversed(input_stack))
-            try:
-                next_node = next(current)
-            except StopIteration:
-                input_stack.pop()
-                continue
-            except TypeError:
-                ### If the current object is not an iterator, pass through to Token/SymbolNode
-                pass
-            else:
-                if next_node is None:
-                    continue
-
-                if id(next_node) in visiting:
-                    oc(next_node, path)
-                    continue
-
-                input_stack.append(next_node)
-                continue
-
-            if isinstance(current, TokenNode):
-                vtn(current.token)
-                input_stack.pop()
-                continue
-
-            current_id = id(current)
-            if current_id in visiting:
-                if isinstance(current, PackedNode):
-                    vpno(current)
-                elif current.is_intermediate:
-                    vino(current)
-                else:
-                    vsno(current)
-                input_stack.pop()
-                path.pop()
-                visiting.remove(current_id)
-                visited.add(current_id)
-            elif self.single_visit and current_id in visited:
-                input_stack.pop()
-            else:
-                visiting.add(current_id)
-                path.append(current)
-                if isinstance(current, PackedNode):
-                    next_node = vpni(current)
-                elif current.is_intermediate:
-                    next_node = vini(current)
-                else:
-                    next_node = vsni(current)
-                if next_node is None:
-                    continue
-
-                if not isinstance(next_node, ForestNode):
-                    next_node = iter(next_node)
-                elif id(next_node) in visiting:
-                    oc(next_node, path)
-                    continue
-
-                input_stack.append(next_node)
+        pass
 
 class ForestTransformer(ForestVisitor):
     """The base class for a bottom-up forest transformation. Most users will
@@ -380,67 +279,49 @@ class ForestTransformer(ForestVisitor):
 
     def __init__(self):
         super(ForestTransformer, self).__init__()
-        # results of transformations
         self.data = dict()
-        # used to track parent nodes
         self.node_stack = deque()
 
     def transform(self, root):
         """Perform a transformation on an SPPF."""
-        self.node_stack.append('result')
-        self.data['result'] = []
-        self.visit(root)
-        assert len(self.data['result']) <= 1
-        if self.data['result']:
-            return self.data['result'][0]
+        pass
 
     def transform_symbol_node(self, node, data):
         """Transform a symbol node."""
-        return node
+        pass
 
     def transform_intermediate_node(self, node, data):
         """Transform an intermediate node."""
-        return node
+        pass
 
     def transform_packed_node(self, node, data):
         """Transform a packed node."""
-        return node
+        pass
 
     def transform_token_node(self, node):
         """Transform a ``Token``."""
-        return node
+        pass
 
     def visit_symbol_node_in(self, node):
-        self.node_stack.append(id(node))
-        self.data[id(node)] = []
-        return node.children
+        pass
 
     def visit_packed_node_in(self, node):
-        self.node_stack.append(id(node))
-        self.data[id(node)] = []
-        return node.children
+        pass
 
     def visit_token_node(self, node):
-        transformed = self.transform_token_node(node)
-        if transformed is not Discard:
-            self.data[self.node_stack[-1]].append(transformed)
+        pass
 
     def _visit_node_out_helper(self, node, method):
-        self.node_stack.pop()
-        transformed = method(node, self.data[id(node)])
-        if transformed is not Discard:
-            self.data[self.node_stack[-1]].append(transformed)
-        del self.data[id(node)]
+        pass
 
     def visit_symbol_node_out(self, node):
-        self._visit_node_out_helper(node, self.transform_symbol_node)
+        pass
 
     def visit_intermediate_node_out(self, node):
-        self._visit_node_out_helper(node, self.transform_intermediate_node)
+        pass
 
     def visit_packed_node_out(self, node):
-        self._visit_node_out_helper(node, self.transform_packed_node)
-
+        pass
 
 class ForestSumVisitor(ForestVisitor):
     """
@@ -458,33 +339,29 @@ class ForestSumVisitor(ForestVisitor):
     items created during parsing than there are SPPF nodes in the
     final tree.
     """
+
     def __init__(self):
         super(ForestSumVisitor, self).__init__(single_visit=True)
 
     def visit_packed_node_in(self, node):
-        yield node.left
-        yield node.right
+        pass
 
     def visit_symbol_node_in(self, node):
-        return iter(node.children)
+        pass
 
     def visit_packed_node_out(self, node):
-        priority = node.rule.options.priority if not node.parent.is_intermediate and node.rule.options.priority else 0
-        priority += getattr(node.right, 'priority', 0)
-        priority += getattr(node.left, 'priority', 0)
-        node.priority = priority
+        pass
 
     def visit_symbol_node_out(self, node):
-        node.priority = max(child.priority for child in node.children)
+        pass
 
-class PackedData():
+class PackedData:
     """Used in transformationss of packed nodes to distinguish the data
     that comes from the left child and the right child.
     """
 
-    class _NoData():
+    class _NoData:
         pass
-
     NO_DATA = _NoData()
 
     def __init__(self, node, data):
@@ -524,119 +401,45 @@ class ForestToParseTree(ForestTransformer):
         self._successful_visits = set()
 
     def visit(self, root):
-        if self.prioritizer:
-            self.prioritizer.visit(root)
-        super(ForestToParseTree, self).visit(root)
-        self._cache = {}
+        pass
 
     def on_cycle(self, node, path):
-        logger.debug("Cycle encountered in the SPPF at node: %s. "
-                "As infinite ambiguities cannot be represented in a tree, "
-                "this family of derivations will be discarded.", node)
-        self._cycle_node = node
-        self._on_cycle_retreat = True
+        pass
 
     def _check_cycle(self, node):
-        if self._on_cycle_retreat:
-            if id(node) == id(self._cycle_node) or id(node) in self._successful_visits:
-                self._cycle_node = None
-                self._on_cycle_retreat = False
-            else:
-                return Discard
+        pass
 
     def _collapse_ambig(self, children):
-        new_children = []
-        for child in children:
-            if hasattr(child, 'data') and child.data == '_ambig':
-                new_children += child.children
-            else:
-                new_children.append(child)
-        return new_children
+        pass
 
     def _call_rule_func(self, node, data):
-        # called when transforming children of symbol nodes
-        # data is a list of trees or tokens that correspond to the
-        # symbol's rule expansion
-        return self.callbacks[node.rule](data)
+        pass
 
     def _call_ambig_func(self, node, data):
-        # called when transforming a symbol node
-        # data is a list of trees where each tree's data is
-        # equal to the name of the symbol or one of its aliases.
-        if len(data) > 1:
-            return self.tree_class('_ambig', data)
-        elif data:
-            return data[0]
-        return Discard
+        pass
 
     def transform_symbol_node(self, node, data):
-        if id(node) not in self._successful_visits:
-            return Discard
-        r = self._check_cycle(node)
-        if r is Discard:
-            return r
-        self._successful_visits.remove(id(node))
-        data = self._collapse_ambig(data)
-        return self._call_ambig_func(node, data)
+        pass
 
     def transform_intermediate_node(self, node, data):
-        if id(node) not in self._successful_visits:
-            return Discard
-        r = self._check_cycle(node)
-        if r is Discard:
-            return r
-        self._successful_visits.remove(id(node))
-        if len(data) > 1:
-            children = [self.tree_class('_inter', c) for c in data]
-            return self.tree_class('_iambig', children)
-        return data[0]
+        pass
 
     def transform_packed_node(self, node, data):
-        r = self._check_cycle(node)
-        if r is Discard:
-            return r
-        if self.resolve_ambiguity and id(node.parent) in self._successful_visits:
-            return Discard
-        if self._use_cache and id(node) in self._cache:
-            return self._cache[id(node)]
-        children = []
-        assert len(data) <= 2
-        data = PackedData(node, data)
-        if data.left is not PackedData.NO_DATA:
-            if node.left.is_intermediate and isinstance(data.left, list):
-                children += data.left
-            else:
-                children.append(data.left)
-        if data.right is not PackedData.NO_DATA:
-            children.append(data.right)
-        transformed = children if node.parent.is_intermediate else self._call_rule_func(node, children)
-        if self._use_cache:
-            self._cache[id(node)] = transformed
-        return transformed
+        pass
 
     def visit_symbol_node_in(self, node):
-        super(ForestToParseTree, self).visit_symbol_node_in(node)
-        if self._on_cycle_retreat:
-            return
-        return node.children
+        pass
 
     def visit_packed_node_in(self, node):
-        self._on_cycle_retreat = False
-        to_visit = super(ForestToParseTree, self).visit_packed_node_in(node)
-        if not self.resolve_ambiguity or id(node.parent) not in self._successful_visits:
-            if not self._use_cache or id(node) not in self._cache:
-                return to_visit
+        pass
 
     def visit_packed_node_out(self, node):
-        super(ForestToParseTree, self).visit_packed_node_out(node)
-        if not self._on_cycle_retreat:
-            self._successful_visits.add(id(node.parent))
+        pass
 
 def handles_ambiguity(func):
     """Decorator for methods of subclasses of ``TreeForestTransformer``.
     Denotes that the method should receive a list of transformed derivations."""
-    func.handles_ambiguity = True
-    return func
+    pass
 
 class TreeForestTransformer(ForestToParseTree):
     """A ``ForestTransformer`` with a tree ``Transformer``-like interface.
@@ -703,24 +506,13 @@ class TreeForestTransformer(ForestToParseTree):
         return node
 
     def transform_token_node(self, node):
-        return getattr(self, node.type, self.__default_token__)(node)
+        pass
 
     def _call_rule_func(self, node, data):
-        name = node.rule.alias or node.rule.options.template_source or node.rule.origin.name
-        user_func = getattr(self, name, self.__default__)
-        if user_func == self.__default__ or hasattr(user_func, 'handles_ambiguity'):
-            user_func = partial(self.__default__, name)
-        if not self.resolve_ambiguity:
-            wrapper = partial(AmbiguousIntermediateExpander, self.tree_class)
-            user_func = wrapper(user_func)
-        return user_func(data)
+        pass
 
     def _call_ambig_func(self, node, data):
-        name = node.s.name
-        user_func = getattr(self, name, self.__default_ambig__)
-        if user_func == self.__default_ambig__ or not hasattr(user_func, 'handles_ambiguity'):
-            user_func = partial(self.__default_ambig__, name)
-        return user_func(data)
+        pass
 
 class ForestToPyDotVisitor(ForestVisitor):
     """
@@ -731,72 +523,26 @@ class ForestToPyDotVisitor(ForestVisitor):
     only useful for trivial trees and learning how the SPPF
     is structured.
     """
-    def __init__(self, rankdir="TB"):
+
+    def __init__(self, rankdir='TB'):
         super(ForestToPyDotVisitor, self).__init__(single_visit=True)
         self.pydot = import_module('pydot')
         self.graph = self.pydot.Dot(graph_type='digraph', rankdir=rankdir)
 
     def visit(self, root, filename):
-        super(ForestToPyDotVisitor, self).visit(root)
-        try:
-            self.graph.write_png(filename)
-        except FileNotFoundError as e:
-            logger.error("Could not write png: ", e)
+        pass
 
     def visit_token_node(self, node):
-        graph_node_id = str(id(node))
-        graph_node_label = "\"{}\"".format(node.value.replace('"', '\\"'))
-        graph_node_color = 0x808080
-        graph_node_style = "\"filled,rounded\""
-        graph_node_shape = "diamond"
-        graph_node = self.pydot.Node(graph_node_id, style=graph_node_style, fillcolor="#{:06x}".format(graph_node_color), shape=graph_node_shape, label=graph_node_label)
-        self.graph.add_node(graph_node)
+        pass
 
     def visit_packed_node_in(self, node):
-        graph_node_id = str(id(node))
-        graph_node_label = repr(node)
-        graph_node_color = 0x808080
-        graph_node_style = "filled"
-        graph_node_shape = "diamond"
-        graph_node = self.pydot.Node(graph_node_id, style=graph_node_style, fillcolor="#{:06x}".format(graph_node_color), shape=graph_node_shape, label=graph_node_label)
-        self.graph.add_node(graph_node)
-        yield node.left
-        yield node.right
+        pass
 
     def visit_packed_node_out(self, node):
-        graph_node_id = str(id(node))
-        graph_node = self.graph.get_node(graph_node_id)[0]
-        for child in [node.left, node.right]:
-            if child is not None:
-                child_graph_node_id = str(id(child.token if isinstance(child, TokenNode) else child))
-                child_graph_node = self.graph.get_node(child_graph_node_id)[0]
-                self.graph.add_edge(self.pydot.Edge(graph_node, child_graph_node))
-            else:
-                #### Try and be above the Python object ID range; probably impl. specific, but maybe this is okay.
-                child_graph_node_id = str(randint(100000000000000000000000000000,123456789012345678901234567890))
-                child_graph_node_style = "invis"
-                child_graph_node = self.pydot.Node(child_graph_node_id, style=child_graph_node_style, label="None")
-                child_edge_style = "invis"
-                self.graph.add_node(child_graph_node)
-                self.graph.add_edge(self.pydot.Edge(graph_node, child_graph_node, style=child_edge_style))
+        pass
 
     def visit_symbol_node_in(self, node):
-        graph_node_id = str(id(node))
-        graph_node_label = repr(node)
-        graph_node_color = 0x808080
-        graph_node_style = "\"filled\""
-        if node.is_intermediate:
-            graph_node_shape = "ellipse"
-        else:
-            graph_node_shape = "rectangle"
-        graph_node = self.pydot.Node(graph_node_id, style=graph_node_style, fillcolor="#{:06x}".format(graph_node_color), shape=graph_node_shape, label=graph_node_label)
-        self.graph.add_node(graph_node)
-        return iter(node.children)
+        pass
 
     def visit_symbol_node_out(self, node):
-        graph_node_id = str(id(node))
-        graph_node = self.graph.get_node(graph_node_id)[0]
-        for child in node.children:
-            child_graph_node_id = str(id(child))
-            child_graph_node = self.graph.get_node(child_graph_node_id)[0]
-            self.graph.add_edge(self.pydot.Edge(graph_node, child_graph_node))
+        pass

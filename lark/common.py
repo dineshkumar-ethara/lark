@@ -2,7 +2,6 @@ from copy import deepcopy
 import sys
 from types import ModuleType
 from typing import Callable, Collection, Dict, Optional, TYPE_CHECKING, List
-
 if TYPE_CHECKING:
     from .lark import PostLex
     from .lexer import Lexer
@@ -13,21 +12,16 @@ if TYPE_CHECKING:
         from typing import TypeAlias
     else:
         from typing_extensions import TypeAlias
-
 from .utils import Serialize
 from .lexer import TerminalDef, Token
-
-###{standalone
-
 _ParserArgType: 'TypeAlias' = 'Literal["earley", "lalr", "cyk", "auto"]'
 _LexerArgType: 'TypeAlias' = 'Union[Literal["auto", "basic", "contextual", "dynamic", "dynamic_complete"], Type[Lexer]]'
 _LexerCallback = Callable[[Token], Token]
 ParserCallbacks = Dict[str, Callable]
 
 class LexerConf(Serialize):
-    __serialize_fields__ = 'terminals', 'ignore', 'g_regex_flags', 'use_bytes', 'lexer_type'
-    __serialize_namespace__ = TerminalDef,
-
+    __serialize_fields__ = ('terminals', 'ignore', 'g_regex_flags', 'use_bytes', 'lexer_type')
+    __serialize_namespace__ = (TerminalDef,)
     terminals: Collection[TerminalDef]
     re_module: ModuleType
     ignore: Collection[str]
@@ -39,8 +33,7 @@ class LexerConf(Serialize):
     lexer_type: Optional[_LexerArgType]
     strict: bool
 
-    def __init__(self, terminals: Collection[TerminalDef], re_module: ModuleType, ignore: Collection[str]=(), postlex: 'Optional[PostLex]'=None,
-                 callbacks: Optional[Dict[str, _LexerCallback]]=None, g_regex_flags: int=0, skip_validation: bool=False, use_bytes: bool=False, strict: bool=False):
+    def __init__(self, terminals: Collection[TerminalDef], re_module: ModuleType, ignore: Collection[str]=(), postlex: 'Optional[PostLex]'=None, callbacks: Optional[Dict[str, _LexerCallback]]=None, g_regex_flags: int=0, skip_validation: bool=False, use_bytes: bool=False, strict: bool=False):
         self.terminals = terminals
         self.terminals_by_name = {t.name: t for t in self.terminals}
         assert len(self.terminals) == len(self.terminals_by_name)
@@ -55,23 +48,13 @@ class LexerConf(Serialize):
         self.lexer_type = None
 
     def _deserialize(self):
-        self.terminals_by_name = {t.name: t for t in self.terminals}
+        pass
 
     def __deepcopy__(self, memo=None):
-        return type(self)(
-            deepcopy(self.terminals, memo),
-            self.re_module,
-            deepcopy(self.ignore, memo),
-            deepcopy(self.postlex, memo),
-            deepcopy(self.callbacks, memo),
-            deepcopy(self.g_regex_flags, memo),
-            deepcopy(self.skip_validation, memo),
-            deepcopy(self.use_bytes, memo),
-        )
+        return type(self)(deepcopy(self.terminals, memo), self.re_module, deepcopy(self.ignore, memo), deepcopy(self.postlex, memo), deepcopy(self.callbacks, memo), deepcopy(self.g_regex_flags, memo), deepcopy(self.skip_validation, memo), deepcopy(self.use_bytes, memo))
 
 class ParserConf(Serialize):
-    __serialize_fields__ = 'rules', 'start', 'parser_type'
-
+    __serialize_fields__ = ('rules', 'start', 'parser_type')
     rules: List['Rule']
     callbacks: ParserCallbacks
     start: List[str]
@@ -82,5 +65,3 @@ class ParserConf(Serialize):
         self.rules = rules
         self.callbacks = callbacks
         self.start = start
-
-###}

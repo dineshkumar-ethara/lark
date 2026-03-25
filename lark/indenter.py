@@ -1,13 +1,9 @@
-"Provides a post-lexer for implementing Python-style indentation."
-
+"""Provides a post-lexer for implementing Python-style indentation."""
 from abc import ABC, abstractmethod
 from typing import List, Iterator
-
 from .exceptions import LarkError
 from .lark import PostLex
 from .lexer import Token
-
-###{standalone
 
 class DedentError(LarkError):
     pass
@@ -35,73 +31,36 @@ class Indenter(PostLex, ABC):
         assert self.tab_len > 0
 
     def handle_NL(self, token: Token) -> Iterator[Token]:
-        if self.paren_level > 0:
-            return
-
-        yield token
-
-        indent_str = token.rsplit('\n', 1)[1] # Tabs and spaces
-        indent = indent_str.count(' ') + indent_str.count('\t') * self.tab_len
-
-        if indent > self.indent_level[-1]:
-            self.indent_level.append(indent)
-            yield Token.new_borrow_pos(self.INDENT_type, indent_str, token)
-        else:
-            while indent < self.indent_level[-1]:
-                self.indent_level.pop()
-                yield Token.new_borrow_pos(self.DEDENT_type, indent_str, token)
-
-            if indent != self.indent_level[-1]:
-                raise DedentError('Unexpected dedent to column %s. Expected dedent to %s' % (indent, self.indent_level[-1]))
+        pass
 
     def _process(self, stream):
-        token = None
-        for token in stream:
-            if token.type == self.NL_type:
-                yield from self.handle_NL(token)
-            else:
-                yield token
-
-            if token.type in self.OPEN_PAREN_types:
-                self.paren_level += 1
-            elif token.type in self.CLOSE_PAREN_types:
-                self.paren_level -= 1
-                assert self.paren_level >= 0
-
-        while len(self.indent_level) > 1:
-            self.indent_level.pop()
-            yield Token.new_borrow_pos(self.DEDENT_type, '', token) if token else Token(self.DEDENT_type, '', 0, 0, 0, 0, 0, 0)
-
-        assert self.indent_level == [0], self.indent_level
+        pass
 
     def process(self, stream):
-        self.paren_level = 0
-        self.indent_level = [0]
-        return self._process(stream)
+        pass
 
-    # XXX Hack for ContextualLexer. Maybe there's a more elegant solution?
     @property
     def always_accept(self):
-        return (self.NL_type,)
+        pass
 
     @property
     @abstractmethod
     def NL_type(self) -> str:
-        "The name of the newline token"
-        raise NotImplementedError()
+        """The name of the newline token"""
+        pass
 
     @property
     @abstractmethod
     def OPEN_PAREN_types(self) -> List[str]:
-        "The names of the tokens that open a parenthesis"
-        raise NotImplementedError()
+        """The names of the tokens that open a parenthesis"""
+        pass
 
     @property
     @abstractmethod
     def CLOSE_PAREN_types(self) -> List[str]:
         """The names of the tokens that close a parenthesis
         """
-        raise NotImplementedError()
+        pass
 
     @property
     @abstractmethod
@@ -110,7 +69,7 @@ class Indenter(PostLex, ABC):
 
         See also: %declare
         """
-        raise NotImplementedError()
+        pass
 
     @property
     @abstractmethod
@@ -119,26 +78,22 @@ class Indenter(PostLex, ABC):
 
         See also: %declare
         """
-        raise NotImplementedError()
+        pass
 
     @property
     @abstractmethod
     def tab_len(self) -> int:
         """How many spaces does a tab equal"""
-        raise NotImplementedError()
-
+        pass
 
 class PythonIndenter(Indenter):
     """A postlexer that "injects" _INDENT/_DEDENT tokens based on indentation, according to the Python syntax.
 
     See also: the ``postlex`` option in `Lark`.
     """
-
     NL_type = '_NEWLINE'
     OPEN_PAREN_types = ['LPAR', 'LSQB', 'LBRACE']
     CLOSE_PAREN_types = ['RPAR', 'RSQB', 'RBRACE']
     INDENT_type = '_INDENT'
     DEDENT_type = '_DEDENT'
     tab_len = 8
-
-###}
